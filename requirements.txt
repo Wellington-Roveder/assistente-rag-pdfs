@@ -1,0 +1,5 @@
+#leitor pdf
+pypdf
+
+#tests
+pytest
