@@ -3,3 +3,6 @@ pypdf
 
 #tests
 pytest
+
+#banco de dados vetorial
+chromadb

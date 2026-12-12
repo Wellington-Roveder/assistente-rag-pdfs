@@ -37,44 +37,73 @@ def dividir_em_trechos(
     return trechos
 
 
+def _extrair_trechos_pdf(caminho: Path) -> list[dict]:
+    """Extrai e fatia os trechos de todas as paginas de um unico PDF."""
+    leitor = PdfReader(str(caminho))
+    trechos_pdf = []
+
+    for numero_pagina, pagina in enumerate(leitor.pages, start=1):
+        texto = pagina.extract_text() or ""
+        if not texto.strip():
+            continue
+
+        partes = dividir_em_trechos(texto, TAMANHO_TRECHO, SOBREPOSICAO)
+        trechos_pdf.extend(
+            {
+                "texto": parte,
+                "arquivo": caminho.name,
+                "pagina": numero_pagina,
+                "indice": indice,
+            }
+            for indice, parte in enumerate(partes, start=1)
+        )
+
+    return trechos_pdf
+
+
+def carregar_trechos(pasta=PASTA_PDFS) -> list[dict]:
+    """Le os PDFs da pasta e devolve uma lista de trechos.
+
+    Cada trecho e um dicionario com:
+    texto, arquivo, pagina e indice (posicao do trecho na pagina).
+    """
+    trechos = []
+
+    for caminho in sorted(Path(pasta).glob("*.pdf")):
+        trechos.extend(_extrair_trechos_pdf(caminho))
+
+    return trechos
+
+
 def main():
     # busca todos os arquivos PDF em data e retorna uma lista de caminhos em ordem alfabetica
     separador = "=" * 70
-    arquivos = sorted(PASTA_PDFS.glob("*.pdf"))
-    if not arquivos:
-        print("Nenhum PDF encontrado na pasta data/.")
-        print("Coloque um PDF em data/ e rode o script de novo!!")
+    trechos = carregar_trechos()
+
+    if not trechos:
+        print("Nenhum trecho gerado.")
+        print("Coloque um PDF com texto em data/ e rode o script novamente.")
         return
 
-    total_trechos = 0
-    separador = "=" * 70
+    arquivo_atual = None
 
-    for caminho in arquivos:
-        leitor = PdfReader(str(caminho))
+    for trecho in trechos:
+        if trecho["arquivo"] != arquivo_atual:
+            arquivo_atual = trecho["arquivo"]
+            print()
+            print(separador)
+            print(f"Arquivo {arquivo_atual}")
+            print(separador)
+
         print(
-            f"\n{separador}\nArquivo: {caminho.name} - {len(leitor.pages)} pagina(s)\n{separador}"
+            f"\n--- [{trecho['arquivo']} | pagina {trecho['pagina']}] | "
+            f"trecho {trecho['indice']}] ---"
         )
-
-        for numero_pagina, pagina in enumerate(leitor.pages, start=1):
-            texto = (pagina.extract_text() or "").strip()
-
-            if not texto:
-                print(
-                    f"\n[{caminho.name} | pagina {numero_pagina}] (sem texto extraivel nesta pagina)"
-                )
-                continue
-
-            trechos = dividir_em_trechos(texto, TAMANHO_TRECHO, SOBREPOSICAO)
-            total_trechos += len(trechos)
-
-            for indice, trecho in enumerate(trechos, start=1):
-                print(
-                    f"\n--- [{caminho.name} | pagina {numero_pagina} | trecho {indice}/{len(trechos)}] ---\n{trecho}"
-                )
+        print(trecho["texto"])
 
     print()
     print(separador)
-    print(f"Pronto! Total de techos gerados: {total_trechos}")
+    print(f"Pronto! Total de trechos gerados: {len(trechos)}")
     print(separador)
 
 
