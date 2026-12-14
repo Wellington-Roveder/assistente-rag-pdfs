@@ -1,8 +1,27 @@
 # Assistente RAG para PDFs
 
-Projeto em Python para localizar PDFs, extrair seu conteúdo por página e dividir o texto em trechos com sobreposição. A identificação de origem inclui o nome do arquivo, o número da página e o índice do trecho, preparando os dados para as próximas etapas de busca e resposta com citações.
+Projeto em Python que permite consultar o conteúdo de PDFs usando linguagem natural. Os documentos são lidos, divididos em trechos com sobreposição e indexados em um banco vetorial local, permitindo encontrar os conteúdos mais relacionados a uma pergunta.
 
-> Estado atual: este repositório implementa a etapa de leitura e preparação dos PDFs. A pesquisa semântica, o armazenamento em vetor e a geração de respostas ainda não estão implementados.
+> Estado atual: o Marco 1 implementa a leitura e preparação dos PDFs. O Marco 2 implementa a indexação dos trechos e a busca semântica local. A geração de respostas em linguagem natural ainda não está implementada.
+
+## Problema resolvido
+
+Pesquisar manualmente em vários PDFs é lento e pouco eficiente, principalmente quando não se conhece a expressão exata usada no texto. Este projeto resolve esse problema ao transformar o conteúdo em embeddings e recuperar trechos pelo significado da consulta.
+
+Cada resultado preserva o contexto necessário para localizar a informação original: nome do arquivo, número da página e distância entre a pergunta e o trecho.
+
+## Marco dois: busca semântica
+
+As novas funcionalidades do Marco 2 são:
+
+- Indexação de todos os trechos em um banco vetorial persistente.
+- Uso do modelo local padrão do ChromaDB para gerar embeddings.
+- Armazenamento dos metadados de origem junto a cada trecho.
+- Consulta por linguagem natural.
+- Retorno dos três trechos mais próximos da pergunta por padrão.
+- Exibição da distância calculada para avaliar a relevância dos resultados.
+- Reconstrução segura da coleção durante uma nova indexação, evitando duplicação dos trechos.
+- Mensagem orientativa quando o banco vetorial ainda não foi criado.
 
 ## Funcionalidades
 
@@ -13,11 +32,16 @@ Projeto em Python para localizar PDFs, extrair seu conteúdo por página e divid
 - Informa quando uma página não possui texto extraível.
 - Exibe a origem de cada trecho no formato `arquivo | página | trecho`.
 - Conta o total de trechos processados.
+- Gera embeddings dos trechos com o modelo local padrão do ChromaDB.
+- Persiste a coleção em `banco_vetorial/`.
+- Busca os trechos mais semelhantes a uma pergunta.
+- Permite alterar a quantidade de resultados na função `buscar`.
 
 ## Tecnologias
 
 - Python
 - pypdf
+- ChromaDB
 - pytest
 
 ## Como executar
@@ -42,7 +66,7 @@ Instale as dependências:
 python -m pip install -r requirements.txt
 ```
 
-### Uso
+### Uso básico
 
 Coloque os PDFs que deseja processar na pasta `data/` e execute:
 
@@ -61,6 +85,43 @@ Arquivo: documento.pdf - 12 pagina(s)
 Texto extraído da página...
 ```
 
+### Indexação e busca semântica
+
+Depois de colocar os PDFs em `data/`, gere o banco vetorial:
+
+```powershell
+python src\indexar.py
+```
+
+O script recria a coleção `trechos_pdfs` e indexa todos os trechos encontrados. Os dados são persistidos em `banco_vetorial/`, portanto não é necessário manter o processo rodando.
+
+Em seguida, execute a busca:
+
+```powershell
+python src\buscar.py
+```
+
+Digite uma pergunta no terminal:
+
+```text
+Pergunta: Como funciona o aprendizado de máquina?
+
+3 trechos mais parecidos com a pergunta:
+
+1. [documento.pdf] | pagina 8 | distancia 0.412
+Conteúdo relacionado encontrado no PDF...
+```
+
+Quanto menor a distância exibida, maior é a proximidade semântica entre o trecho e a pergunta.
+
+Também é possível usar a busca diretamente pelo código:
+
+```python
+from src.buscar import buscar
+
+resultado = buscar("O que é inteligência artificial?", quantidade=5)
+```
+
 ## Como o processamento funciona
 
 1. O script busca arquivos `.pdf` diretamente em `data/`.
@@ -72,6 +133,15 @@ Texto extraído da página...
 
 O comportamento padrão pode ser ajustado pelas constantes `TAMANHO_TRECHO` e `SOBREPOSICAO` em `src/ler_pdfs.py`.
 
+### Como funciona a busca
+
+1. `src/indexar.py` lê os PDFs e transforma seus trechos em documentos vetoriais.
+2. O ChromaDB gera os embeddings com seu modelo local padrão.
+3. Os documentos e metadados são armazenados em `banco_vetorial/`.
+4. `src/buscar.py` recebe uma pergunta e gera o embedding pelo mesmo modelo.
+5. A coleção consulta os trechos mais próximos e retorna, por padrão, os três melhores resultados.
+6. Cada resposta informa o arquivo, a página e a distância em relação à pergunta.
+
 ## Testes
 
 Execute a suíte de testes com:
@@ -80,7 +150,15 @@ Execute a suíte de testes com:
 python -m pytest -q
 ```
 
-O teste atual verifica que a divisão produz uma lista de blocos, que nenhum bloco excede o tamanho configurado e que existe sobreposição entre trechos consecutivos.
+A suíte atual verifica:
+
+- A divisão em blocos e a sobreposição entre trechos.
+- A normalização de espaços e quebras de linha.
+- A ignorância de páginas vazias.
+- O retorno dos metadados de arquivo e página.
+- A busca padrão com três resultados.
+- A busca com quantidade personalizada.
+- A presença das distâncias nos resultados.
 
 ## Estrutura do projeto
 
@@ -89,10 +167,14 @@ assistente-rag-pdfs/
 ├── data/                 # PDFs usados pelo programa
 ├── src/
 │   ├── __init__.py
-│   └── ler_pdfs.py       # Leitura e divisão do conteúdo
+│   ├── ler_pdfs.py       # Leitura e divisão do conteúdo
+│   ├── indexar.py        # Geração de embeddings e indexação no ChromaDB
+│   └── buscar.py         # Busca semântica dos trechos
+├── banco_vetorial/        # Banco persistente criado pela indexação
 ├── tests/
 │   ├── __init__.py
-│   └── test_leitor_pdf.py
+│   ├── test_leitor_pdf.py
+│   └── test_buscar.py
 ├── .gitignore
 ├── LICENSE
 ├── requirements.txt
@@ -101,10 +183,9 @@ assistente-rag-pdfs/
 
 ## Próximas etapas
 
-- Indexar os trechos em um banco vetorial.
-- Implementar busca semântica e recuperação de contexto.
 - Gerar respostas com um modelo de linguagem.
-- Retornar referências objetivas com nome do PDF e página utilizada.
+- Utilizar os trechos recuperados como contexto para uma resposta baseada nos PDFs.
+- Evoluir a interface de interação além do terminal.
 
 ## Licença
 
