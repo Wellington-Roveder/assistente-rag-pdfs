@@ -4,7 +4,7 @@ usando somente trechos encontrados pela busca do buscar.py
 e citando cada arquivo e pagina de cada fonte.
 
 Ante  de responder, rode uma vez: python src/indexar.py
-E deixe o Ollama rodando com o modelo baixado:  ollama pull qwen2.5:7b
+E deixe o Ollama rodando com o modelo baixado:  ollama pull qwen2.5:3b
 Uso:  python src/responder.py   (a partir da raiz do projeto)
 """
 

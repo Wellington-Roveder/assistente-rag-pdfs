@@ -2,7 +2,7 @@
 
 Projeto em Python que permite consultar o conteúdo de PDFs usando linguagem natural. Os documentos são lidos, divididos em trechos com sobreposição e indexados em um banco vetorial local, permitindo encontrar os conteúdos mais relacionados a uma pergunta.
 
-> Estado atual: o Marco 1 implementa a leitura e preparação dos PDFs. O Marco 2 implementa a indexação dos trechos e a busca semântica local. A geração de respostas em linguagem natural ainda não está implementada.
+> Estado atual: o projeto lê PDFs, indexa seus trechos em um banco vetorial local, recupera os mais relevantes para uma pergunta e gera uma resposta com um modelo local via Ollama, citando os documentos consultados.
 
 ## Problema resolvido
 
@@ -23,6 +23,12 @@ As novas funcionalidades do Marco 2 são:
 - Reconstrução segura da coleção durante uma nova indexação, evitando duplicação dos trechos.
 - Mensagem orientativa quando o banco vetorial ainda não foi criado.
 
+## Respostas com modelo local
+
+O script `src/responder.py` completa o fluxo de consulta: usa a busca semântica para recuperar trechos e envia esses trechos como contexto a um modelo servido pelo Ollama. As instruções do prompt restringem a resposta ao conteúdo recuperado e pedem citações no formato `[arquivo, pagina N]`. As fontes e as distâncias também são exibidas separadamente, montadas pelo próprio programa.
+
+Por padrão, o projeto usa o modelo `qwen2.5:3b` e a API compatível com OpenAI do Ollama em `http://localhost:11434/v1`. Para usar outros valores, configure `LLM_MODEL` e `LLM_BASE_URL`.
+
 ## Funcionalidades
 
 - Lê todos os arquivos `.pdf` presentes na pasta `data/` em ordem alfabética.
@@ -36,12 +42,16 @@ As novas funcionalidades do Marco 2 são:
 - Persiste a coleção em `banco_vetorial/`.
 - Busca os trechos mais semelhantes a uma pergunta.
 - Permite alterar a quantidade de resultados na função `buscar`.
+- Gera respostas em português usando os trechos recuperados como contexto.
+- Exibe as fontes consultadas com arquivo, página e distância semântica.
+- Informa quando não encontra a resposta nos trechos fornecidos.
 
 ## Tecnologias
 
 - Python
 - pypdf
 - ChromaDB
+- Cliente OpenAI-compatible e Ollama
 - pytest
 
 ## Como executar
@@ -122,6 +132,22 @@ from src.buscar import buscar
 resultado = buscar("O que é inteligência artificial?", quantidade=5)
 ```
 
+### Perguntar aos documentos
+
+Instale e inicie o [Ollama](https://ollama.com/) e baixe o modelo configurado:
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+Com o Ollama em execução e os PDFs indexados, faça uma pergunta:
+
+```powershell
+python src\responder.py
+```
+
+O terminal solicitará a pergunta e exibirá a resposta e as fontes usadas. Se necessário, defina `LLM_MODEL` ou `LLM_BASE_URL` antes de executar para selecionar outro modelo ou endpoint compatível com a API da OpenAI.
+
 ## Como o processamento funciona
 
 1. O script busca arquivos `.pdf` diretamente em `data/`.
@@ -142,6 +168,13 @@ O comportamento padrão pode ser ajustado pelas constantes `TAMANHO_TRECHO` e `S
 5. A coleção consulta os trechos mais próximos e retorna, por padrão, os três melhores resultados.
 6. Cada resposta informa o arquivo, a página e a distância em relação à pergunta.
 
+### Como funciona a geração da resposta
+
+1. `src/responder.py` chama `buscar` para recuperar os trechos mais relevantes.
+2. O conteúdo e os metadados de cada trecho são incluídos no contexto enviado ao modelo local pelo cliente `openai`.
+3. O modelo recebe instruções para responder somente com base nos trechos e citar arquivo e página.
+4. O programa imprime a resposta e lista as fontes consultadas com suas distâncias.
+
 ## Testes
 
 Execute a suíte de testes com:
@@ -152,13 +185,18 @@ python -m pytest -q
 
 A suíte atual verifica:
 
-- A divisão em blocos e a sobreposição entre trechos.
-- A normalização de espaços e quebras de linha.
-- A ignorância de páginas vazias.
-- O retorno dos metadados de arquivo e página.
-- A busca padrão com três resultados.
-- A busca com quantidade personalizada.
-- A presença das distâncias nos resultados.
+- Leitura de PDFs, divisão em blocos, sobreposição e normalização de espaços.
+- Ignorar páginas sem texto e pastas sem PDFs, além de preservar arquivo, página e índice dos trechos.
+- Busca semântica padrão e com quantidade personalizada, incluindo metadados e distâncias.
+- Montagem do prompt com as instruções, os trechos recuperados e a pergunta.
+- Formatação das fontes consultadas com arquivo, página e distância.
+
+Os testes de `responder.py` validam o prompt e a formatação das fontes sem chamar o Ollama. Os testes de busca consultam a coleção persistida em `banco_vetorial/`; indexe os PDFs antes de executá-los caso a coleção ainda não exista:
+
+```powershell
+python src\indexar.py
+python -m pytest -q
+```
 
 ## Estrutura do projeto
 
@@ -169,12 +207,14 @@ assistente-rag-pdfs/
 │   ├── __init__.py
 │   ├── ler_pdfs.py       # Leitura e divisão do conteúdo
 │   ├── indexar.py        # Geração de embeddings e indexação no ChromaDB
-│   └── buscar.py         # Busca semântica dos trechos
+│   ├── buscar.py         # Busca semântica dos trechos
+│   └── responder.py      # Resposta com modelo local e fontes
 ├── banco_vetorial/        # Banco persistente criado pela indexação
 ├── tests/
 │   ├── __init__.py
 │   ├── test_leitor_pdf.py
-│   └── test_buscar.py
+│   ├── test_buscar.py
+│   └── test_responder.py
 ├── .gitignore
 ├── LICENSE
 ├── requirements.txt
@@ -183,8 +223,6 @@ assistente-rag-pdfs/
 
 ## Próximas etapas
 
-- Gerar respostas com um modelo de linguagem.
-- Utilizar os trechos recuperados como contexto para uma resposta baseada nos PDFs.
 - Evoluir a interface de interação além do terminal.
 
 ## Licença
