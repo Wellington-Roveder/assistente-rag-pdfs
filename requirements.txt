@@ -6,3 +6,7 @@ pytest
 
 #banco de dados vetorial
 chromadb
+
+#apis de ia
+openai
+ollama
