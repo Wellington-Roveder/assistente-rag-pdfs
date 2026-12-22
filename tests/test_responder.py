@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from src.responder import formatar_fontes, montar_mensagens
+from src.responder import extrair_trechos, formatar_fontes, montar_mensagens
 
 TRECHOS = [
     {
@@ -37,3 +37,27 @@ def test_fontes_mostram_arquivo_pagina_e_distancia():
     fontes = formatar_fontes(TRECHOS)
     assert "teste.pdf | pagina 4 | distancia 0.588" in fontes
     assert "teste.pdf | pagina 2 | distancia 0.846" in fontes
+
+
+def test_extrair_trechos_normaliza_resultados():
+    resultado = {
+        "documents": [["Texto encontrado"]],
+        "metadatas": [[{"arquivo": "manual.pdf", "pagina": 7}]],
+        "distances": [[0.25]],
+    }
+
+    assert extrair_trechos(resultado) == [
+        {
+            "texto": "Texto encontrado",
+            "arquivo": "manual.pdf",
+            "pagina": 7,
+            "distancia": 0.25,
+        }
+    ]
+
+
+def test_montar_mensagens_com_trechos_vazios():
+    mensagens = montar_mensagens("Qualquer pergunta?", [])
+
+    assert "Trechos do doumento:" in mensagens[1]["content"]
+    assert "Pergunta: Qualquer pergunta?" in mensagens[1]["content"]
